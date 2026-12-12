@@ -120,11 +120,13 @@ class Apriori extends CI_Controller
         $data['tanggalmulai'] = 0;
         $data['tanggalselesai'] = 0;
         if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+            $this->validate_proses_input();
             if ($_POST['methodnya'] == "searchrange") {
                 $data['tanggalmulai'] = $_POST['tanggal_mulai'];
                 $data['tanggalselesai'] = $_POST['tanggal_selesai'];
                 $this->db->select('*');
-                $this->db->where("DATE(transaction_date) BETWEEN '" . $_POST['tanggal_mulai'] . "' AND '" . $_POST['tanggal_selesai'] . "'", NULL, FALSE);
+                $this->db->where('DATE(transaction_date) >=', $_POST['tanggal_mulai']);
+                $this->db->where('DATE(transaction_date) <=', $_POST['tanggal_selesai']);
                 $query = $this->db->get('transaksi_apri');
                 $data['list_item'] = $query->result();
             } else {
@@ -143,6 +145,7 @@ class Apriori extends CI_Controller
         $data['body']    = 'back/apri_hasil';
         $data['title']    = 'Apriori Hasil';
         if ($viewrule <> null) {
+            $id = (int) $id;
             $data['body']    = 'back/apri_viewrule';
             $data['title']    = 'Apriori View Rule';
             $sqldataconfidence3 = "SELECT conf.*, log.start_date, log.end_date FROM confidence conf, process_log log WHERE conf.id_process = '$id' AND conf.id_process = log.id AND conf.from_itemset=3 ";
@@ -156,6 +159,23 @@ class Apriori extends CI_Controller
         }
         $data['listlog'] = $this->MData->customarray("SELECT *FROM process_log");
         $this->load->view('back/template', $data);
+    }
+    // Dates and thresholds are later interpolated into raw SQL, so reject anything else here.
+    private function validate_proses_input()
+    {
+        foreach (['tanggal_mulai', 'tanggal_selesai'] as $key) {
+            if (isset($_POST[$key])) {
+                $date = DateTime::createFromFormat('Y-m-d', $_POST[$key]);
+                if (!$date || $date->format('Y-m-d') !== $_POST[$key]) {
+                    show_error('Tanggal tidak valid', 400);
+                }
+            }
+        }
+        foreach (['min_support', 'min_confidence'] as $key) {
+            if (isset($_POST[$key]) && !is_numeric($_POST[$key])) {
+                show_error('Nilai minimum tidak valid', 400);
+            }
+        }
     }
     private function processapri()
     {
